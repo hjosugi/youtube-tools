@@ -25,7 +25,7 @@ PLACES = (
     (APP / "pyproject.toml", '[project]\nname = "yt-tools"\nversion = "'),
     (APP / "uv.lock", '[[package]]\nname = "yt-tools"\nversion = "'),
 )
-VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
+VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?")
 
 
 def current_version() -> str:
@@ -36,10 +36,21 @@ def current_version() -> str:
     return found.group(1)
 
 
+def spelling(path: Path, version: str) -> str:
+    """uv.lock records a pre-release in its PEP 440 form: 1.1.2-alpha.1 is 1.1.2a1."""
+    if path.name != "uv.lock":
+        return version
+    return version.replace("-alpha.", "a").replace("-beta.", "b").replace("-rc.", "rc")
+
+
 def next_version(current: str, request: str) -> str:
     if VERSION_RE.fullmatch(request):
         return request
-    major, minor, patch = (int(part) for part in current.split("."))
+    release, _, pre = current.partition("-")
+    major, minor, patch = (int(part) for part in release.split("."))
+    # The patch release after 1.1.2-alpha.1 is 1.1.2 itself.
+    if pre and request == "patch":
+        return release
     if request == "major":
         return f"{major + 1}.0.0"
     if request == "minor":
@@ -56,11 +67,11 @@ def main() -> int:
     updates = {}
     for path, before in PLACES:
         text = path.read_text(encoding="utf-8")
-        old = f'{before}{current}"'
+        old = f'{before}{spelling(path, current)}"'
         if text.count(old) != 1:
             raise SystemExit(f"error: expected exactly one {current} version line in {path}")
         if new != current:
-            updates[path] = text.replace(old, f'{before}{new}"')
+            updates[path] = text.replace(old, f'{before}{spelling(path, new)}"')
     # Check every file before changing any of them, so a mismatched lockfile is recoverable.
     for path, updated in updates.items():
         path.write_text(updated, encoding="utf-8", newline="\n")

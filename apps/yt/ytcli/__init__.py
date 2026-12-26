@@ -1,6 +1,6 @@
 """yt - one cross-platform tool for YouTube audio, video and subtitles."""
 
-__version__ = "1.1.1"
+__version__ = "1.1.2-alpha.1"
 __all__ = ["__version__", "main"]
 
 
